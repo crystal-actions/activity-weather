@@ -37,10 +37,7 @@ private class ApiServer
                  @response_headers : Hash(Int32, HTTP::Headers) = {} of Int32 => HTTP::Headers)
     @server = HTTP::Server.new do |context|
       @seen << {"#{context.request.path}?#{context.request.query}", context.request.headers.dup}
-      if @status != 200
-        context.response.status_code = @status
-        next
-      end
+      context.response.status_code = @status
       page = (context.request.query_params["page"]? || "1").to_i
       if headers = @response_headers[page]?
         headers.each { |key, values| values.each { |value| context.response.headers.add(key, value) } }
@@ -186,6 +183,25 @@ describe ActivityWeather::GitHubApi do
   end
 
   describe "error handling" do
+    it "reports an empty Git repository as having no commits" do
+      body = {message: "Git Repository is empty."}.to_json
+      with_server({"/commits" => {1 => body}}, status: 409) do |api, server|
+        api.commits("octo/repo", SINCE, UNTIL).should be_empty
+        api.truncated?.should be_false
+        server.seen.size.should eq(1)
+      end
+    end
+
+    it "preserves API errors for other conflicts" do
+      [{message: "Another conflict."}.to_json, "unexpected content"].each do |body|
+        with_server({"/commits" => {1 => body}}, status: 409) do |api, _server|
+          expect_raises(ActivityWeather::ApiError, /409 for commits/) do
+            api.commits("octo/repo", SINCE, UNTIL)
+          end
+        end
+      end
+    end
+
     it "surfaces 404 with a token hint" do
       with_server({} of String => Hash(Int32, String), status: 404) do |api, _server|
         expect_raises(ActivityWeather::ApiError, /not found or not accessible/) do
