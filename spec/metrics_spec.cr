@@ -63,6 +63,20 @@ describe ActivityWeather::MetricsCalculator do
       daily.last.date.should eq(day)
       daily.all? { |bucket| bucket.metrics.days == 1 }.should be_true
     end
+
+    it "uses UTC dates for a local as_of and excludes activity at or after it" do
+      as_of = Time.parse_rfc3339("2026-07-20T18:00:00-07:00")
+      today = Time.utc(2026, 7, 21)
+      commits = [
+        Factory.commit(today - 1.second),
+        Factory.commit(today),
+        Factory.commit(as_of),
+        Factory.commit(as_of + 1.second),
+      ]
+      daily = Calc.daily(Factory.snapshot(commits: commits), as_of, 2)
+      daily.map(&.date).should eq([today - 1.day, today])
+      daily.map(&.metrics.commits).should eq([1, 1])
+    end
   end
 
   describe ".split" do

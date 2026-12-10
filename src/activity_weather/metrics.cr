@@ -53,10 +53,11 @@ module ActivityWeather
     # days that end at `as_of`. Days with nothing stay present as zeros —
     # a forecast strip needs the quiet days drawn, not skipped.
     def self.daily(snapshot : ActivitySnapshot, as_of : Time, days : Int32) : Array(DayMetrics)
-      finish = as_of.at_beginning_of_day + 1.day
+      today = as_of.to_utc.at_beginning_of_day
       (0...days).to_a.reverse.map do |back|
-        day_start = finish - (back + 1).days
-        DayMetrics.new(day_start, window(snapshot, day_start, day_start + 1.day))
+        day_start = today - back.days
+        day_end = back.zero? ? as_of : day_start + 1.day
+        DayMetrics.new(day_start, window(snapshot, day_start, day_end))
       end
     end
 
