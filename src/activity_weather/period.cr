@@ -18,19 +18,19 @@ module ActivityWeather
           "`period` must be a number of days, weeks, or months like `7d`, `2w`, or `1m`: got #{value.inspect}")
       end
 
-      count = match[1].to_i64
-      days =
+      count = match[1].to_i?
+      days_per_unit =
         case match[2]?
-        when "w" then count * 7
-        when "m" then count * 30 # calendar-agnostic on purpose: "1m" means "about 30 days", not a date range
-        else          count
+        when "w" then 7
+        when "m" then 30
+        else          1
         end
 
-      unless MIN_DAYS <= days <= MAX_DAYS
+      unless count && MIN_DAYS <= count <= MAX_DAYS // days_per_unit
         raise ConfigError.new(
-          "`period` must be between #{MIN_DAYS} and #{MAX_DAYS} days: #{value.inspect} is #{days} days")
+          "`period` must be between #{MIN_DAYS} and #{MAX_DAYS} days: got #{value.inspect}")
       end
-      days.to_i32
+      count * days_per_unit
     end
 
     # `7d` → "last 7 days", `1d` → "last 24 hours" — what the SVG prints.

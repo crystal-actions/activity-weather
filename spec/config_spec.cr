@@ -113,6 +113,19 @@ describe ActivityWeather::Config do
     config = ActivityWeather::Config.parse("thresholds:\n  sunny_temp: 30")
     config.thresholds.sunny_temp.should eq(30.0)
   end
+
+  it "rejects non-finite threshold values with a config line number" do
+    {
+      "fog_points_per_day"   => "nan",
+      "storm_issues_per_day" => "inf",
+      "aurora_stars_per_day" => "-inf",
+    }.each do |key, value|
+      error = expect_raises(ActivityWeather::ConfigError, /Expected a finite number/) do
+        ActivityWeather::Config.parse("thresholds:\n  #{key}: #{value}")
+      end
+      error.line.should eq(2)
+    end
+  end
 end
 
 describe ActivityWeather::ThemeConfig do

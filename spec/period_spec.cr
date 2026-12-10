@@ -31,6 +31,16 @@ describe ActivityWeather::Period do
     end
   end
 
+  it "reports oversized counts as config errors without integer overflow" do
+    ["9223372036854775807w", "9223372036854775807m", "18446744073709551617d"].each do |value|
+      expect_raises(ActivityWeather::ConfigError, /between 1 and 90/) do
+        ActivityWeather::Period.parse_days(value)
+      end
+    end
+    ActivityWeather::Period.parse_days("090d").should eq(90)
+    ActivityWeather::Period.parse_days("3m").should eq(90)
+  end
+
   it "labels windows for the SVG" do
     ActivityWeather::Period.label(1).should eq("last 24 hours")
     ActivityWeather::Period.label(7).should eq("last 7 days")
