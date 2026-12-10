@@ -25,7 +25,9 @@ module ActivityWeather
       unless node.is_a?(YAML::Nodes::Scalar)
         node.raise "Expected a number"
       end
-      node.value.to_f64? || node.raise("Expected a number, not #{node.value.inspect}")
+      number = node.value.to_f64?
+      node.raise("Expected a finite number, got #{node.value.inspect}") unless number && number.finite?
+      number
     end
 
     def self.to_yaml(value : Float64, yaml : YAML::Nodes::Builder) : Nil
