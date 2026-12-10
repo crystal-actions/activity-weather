@@ -99,6 +99,35 @@ describe ActivityWeather::Runner do
     end
   end
 
+  it "fetches from the oldest UTC forecast day for a forecast output" do
+    yaml = <<-YAML
+      repo: octo/repo
+      period: 1d
+      forecast:
+        days: 14
+      outputs:
+        - path: card.svg
+        - path: forecast.svg
+          style: forecast
+      YAML
+    with_workspace do |dir, _outputs, _log|
+      source = FakeGitHubSource.new
+      run(ActivityWeather::Config.parse(yaml), source, dir).should eq(0)
+      since = Time.utc(2026, 7, 8)
+      source.requested_windows.should eq([{since, Factory::AS_OF}])
+      source.requested_sinces.should eq([since, since])
+    end
+  end
+
+  it "keeps the two reporting windows when no target uses a forecast" do
+    config = ActivityWeather::Config.parse("repo: octo/repo\nperiod: 1d")
+    with_workspace do |dir, _outputs, _log|
+      source = FakeGitHubSource.new
+      run(config, source, dir).should eq(0)
+      source.requested_windows.should eq([{Factory::AS_OF - 2.days, Factory::AS_OF}])
+    end
+  end
+
   it "skips the star and release fetches when disabled" do
     yaml = "repo: octo/repo\nmetrics:\n  stars: false\n  releases: false"
     with_workspace do |dir, _outputs, _log|

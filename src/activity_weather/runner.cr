@@ -18,11 +18,13 @@ module ActivityWeather
              raise ConfigError.new("`repo` is not set and GITHUB_REPOSITORY is not available — " \
                                    "pass the `repo` input or add `repo:` to the config")
       days = @config.period_days
+      targets = @config.render_targets
+      forecast_days = targets.any? { |_, style, _| style.forecast? } ? @config.forecast.days : 0
 
-      snapshot = fetch(repo)
+      snapshot = fetch(repo, days, forecast_days)
       # An empty window is a valid weather — fog or snow — so unlike a mural
       # of zero faces there is nothing to refuse here.
-      report = Meteorologist.report(snapshot, @as_of, days, @config.forecast.days,
+      report = Meteorologist.report(snapshot, @as_of, days, forecast_days,
         @config.thresholds, @config.phrase_book)
 
       if report.truncated
@@ -31,7 +33,7 @@ module ActivityWeather
 
       # Render everything before writing anything: a failure halfway through
       # would otherwise leave some outputs updated and others stale.
-      rendered = @config.render_targets.map do |path, style, mode_override|
+      rendered = targets.map do |path, style, mode_override|
         renderer = Renderer.for(style, @config, mode_override)
         {path, renderer.render(report), renderer.last_size}
       end
@@ -66,11 +68,15 @@ module ActivityWeather
       1
     end
 
-    private def fetch(repo : String) : ActivitySnapshot
+    private def fetch(repo : String, days : Int32, forecast_days : Int32) : ActivitySnapshot
       source = @github_source
       # Twice the window so the previous half is on hand for the trend, at
       # the cost of a few extra pages rather than extra endpoints.
-      since = @as_of - (@config.period_days * 2).days
+      since = @as_of - (days * 2).days
+      if forecast_days > 0
+        forecast_start = @as_of.to_utc.at_beginning_of_day - (forecast_days - 1).days
+        since = Math.min(since, forecast_start)
+      end
 
       # Independent round trips to the same host: run them together, results
       # come back in list order — and so does the first error, so which
