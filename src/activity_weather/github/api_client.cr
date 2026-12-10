@@ -6,6 +6,9 @@ module ActivityWeather
   class ApiError < Exception
   end
 
+  private class EmptyGitRepositoryError < ApiError
+  end
+
   # Server-side failures worth another attempt; carries the same message the
   # caller would otherwise see, plus the delay the server named if it named one.
   private class RetryableApiError < ApiError
@@ -91,6 +94,8 @@ module ActivityWeather
           next unless timestamp
           CommitInfo.new(timestamp: timestamp, author: dto.author.try(&.login) || dto.commit.author.try(&.email))
         end
+    rescue EmptyGitRepositoryError
+      [] of CommitInfo
     end
 
     # One listing, four metrics: entries carrying a `pull_request` key are
@@ -364,12 +369,22 @@ module ActivityWeather
         raise rate_limit_error(response, context)
       when 404
         raise ApiError.new("#{context}: not found or not accessible (pass a token with access?)")
+      when 409
+        message = "GitHub API returned 409 for #{context}"
+        raise EmptyGitRepositoryError.new(message) if empty_git_repository?(response.body)
+        raise ApiError.new(message)
       when 500..599
         # GitHub 5xx is usually transient; one policy for every listing.
         raise RetryableApiError.new("GitHub API returned #{response.status_code} for #{context}")
       else
         raise ApiError.new("GitHub API returned #{response.status_code} for #{context}")
       end
+    end
+
+    private def empty_git_repository?(body : String) : Bool
+      JSON.parse(body).as_h?.try(&.["message"]?).try(&.as_s?) == "Git Repository is empty."
+    rescue JSON::ParseException
+      false
     end
 
     private def rate_limit_error(response : HTTP::Client::Response, context : String) : ApiError
