@@ -8,9 +8,10 @@ branding:
 
 inputs:
   config:
-    description: Path to the config YAML, relative to the repository root
+    description: Path to the config YAML, relative to the repository root (looks for .github/activity-weather.yml if omitted)
+    # The binary must distinguish a missing default file from a missing
+    # file explicitly requested by the workflow.
     required: false
-    default: .github/activity-weather.yml
   token:
     description: >-
       Token for the GitHub API. The default workflow token is enough for

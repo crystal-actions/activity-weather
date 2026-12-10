@@ -87,28 +87,30 @@ jobs:
         run: |
           sed -i 's|image: docker://.*|image: Dockerfile|' action.yml
           grep -q 'image: Dockerfile' action.yml
-      # The checkout carries this repository's own dogfood config at the
-      # default path, which would decide the outputs; test with an explicit
-      # config instead so the assertions do not chase it.
-      - name: Prepare a workspace config
-        run: |
-          printf 'period: 14d\noutput: ci-weather.svg\n' > ci-weather.yml
+      - name: Prepare a workspace without a config
+        run: mv .github/activity-weather.yml "$RUNNER_TEMP/activity-weather.yml"
       - name: Run the action
         id: weather
         uses: ./
         with:
-          config: ci-weather.yml
           no_commit: "true"
       - name: Check outputs
+        env:
+          WEATHER_PATHS: ${{ steps.weather.outputs.paths }}
+          WEATHER_CHANGED: ${{ steps.weather.outputs.changed }}
+          WEATHER_CONDITION: ${{ steps.weather.outputs.condition }}
+          WEATHER_TEMPERATURE: ${{ steps.weather.outputs.temperature }}
+          WEATHER_PHRASE: ${{ steps.weather.outputs.phrase }}
+          WEATHER_WIDTH: ${{ steps.weather.outputs.width }}
+          WEATHER_HEIGHT: ${{ steps.weather.outputs.height }}
         run: |
-          test "${{ steps.weather.outputs.paths }}" = "ci-weather.svg"
-          test "${{ steps.weather.outputs.changed }}" = "false"
-          echo "${{ steps.weather.outputs.condition }}" \
-            | grep -Eq '^(sunny|partly_cloudy|cloudy|rainy|stormy|foggy|snowy|windy|rainbow|aurora)$'
-          echo "${{ steps.weather.outputs.temperature }}" | grep -Eq '^[0-9]+(\.[0-9]+)?$'
-          test -n "${{ steps.weather.outputs.phrase }}"
-          grep -q "<svg" ci-weather.svg
+          test "$WEATHER_PATHS" = "ACTIVITY_WEATHER.svg"
+          test "$WEATHER_CHANGED" = "false"
+          grep -Eq '^(sunny|partly_cloudy|cloudy|rainy|stormy|foggy|snowy|windy|rainbow|aurora)$' <<< "$WEATHER_CONDITION"
+          grep -Eq '^[0-9]+(\.[0-9]+)?$' <<< "$WEATHER_TEMPERATURE"
+          test -n "$WEATHER_PHRASE"
+          grep -q "<svg" ACTIVITY_WEATHER.svg
           # That the dimensions reach a consumer as whole numbers at all;
           # spec/runner_spec.cr pins what they are relative to the file.
-          echo "${{ steps.weather.outputs.width }}" | grep -Eq '^[1-9][0-9]*$'
-          echo "${{ steps.weather.outputs.height }}" | grep -Eq '^[1-9][0-9]*$'
+          grep -Eq '^[1-9][0-9]*$' <<< "$WEATHER_WIDTH"
+          grep -Eq '^[1-9][0-9]*$' <<< "$WEATHER_HEIGHT"
