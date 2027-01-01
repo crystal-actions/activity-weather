@@ -286,7 +286,7 @@ $ GITHUB_TOKEN=$(gh auth token) bin/activity-weather -c examples/showcase.yml
 activity-weather v0.1.0
 ```
 
-Nothing is committed locally unless `--commit` is passed. `just render` runs the published container the way the action would.
+Nothing is committed locally unless `--commit` is passed. `ruto render` runs the published container the way the action would.
 
 ## Versioning
 
@@ -304,11 +304,13 @@ activity-weather v0.1.0
 
 ## Development
 
+Run `ruto` to list the [Ruto](https://github.com/hahwul/ruto) tasks.
+
 ```console
-$ just build   # shards install + build
-$ just test    # crystal spec
-$ just check   # format check + ameba + version check
-$ just golden  # re-record renderer golden files
+$ ruto build   # shards install + build
+$ ruto test    # crystal spec
+$ ruto check   # format check + ameba + version check
+$ ruto golden  # re-record renderer golden files
 ```
 
 The renderer output is deterministic — seeded per repository — so the SVGs are golden-file tested byte for byte.

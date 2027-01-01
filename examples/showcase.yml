@@ -1,5 +1,5 @@
 # Every style at once, against a busy repository (accessible to the example generator) so the gallery has weather
-# worth looking at. Regenerate with: just examples
+# worth looking at. Regenerate with: ruto examples
 repo: owasp-noir/noir
 period: 7d
 
